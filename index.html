@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <meta name="theme-color" content="#1e1e20">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MonIA">
+
+    <title>Mon Assistant Privé</title>
+
+    <link rel="manifest" href="manifest.json">
+
+    <style>
+        :root {
+            --bg-color: #131314;
+            --chat-bg: #1e1e20;
+            --text-color: #e3e3e3;
+            --accent-color: #4a90e2;
+            --user-msg: #2b2c2f;
+            --border: #333;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family:
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                Roboto,
+                Arial,
+                sans-serif;
+
+            background: var(--bg-color);
+            color: var(--text-color);
+
+            display: flex;
+            flex-direction: column;
+
+            height: 100dvh;
+        }
+
+        header {
+            flex-shrink: 0;
+
+            background: var(--chat-bg);
+
+            padding: 14px 12px;
+            padding-top: calc(14px + env(safe-area-inset-top));
+
+            border-bottom: 1px solid var(--border);
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            min-height: 60px;
+        }
+
+        .header-title {
+            flex: 1;
+            text-align: center;
+
+            font-weight: 700;
+            font-size: 18px;
+        }
+
+        .clear-btn {
+            background: transparent;
+
+            color: #ff8888;
+
+            border: 1px solid #444;
+            border-radius: 8px;
+
+            padding: 7px 10px;
+
+            font-size: 12px;
+
+            cursor: pointer;
+        }
+
+        .clear-btn:active {
+            background: #3a1f1f;
+        }
+
+        #chat-container {
+            flex: 1;
+            min-height: 0;
+
+            padding: 16px;
+
+            overflow-y: auto;
+            overscroll-behavior: contain;
+
+            display: flex;
+            flex-direction: column;
+
+            gap: 12px;
+
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .message {
+            max-width: 82%;
+
+            padding: 12px 15px;
+
+            border-radius: 18px;
+
+            line-height: 1.45;
+
+            font-size: 16px;
+
+            word-wrap: break-word;
+            overflow-wrap: anywhere;
+
+            white-space: pre-wrap;
+        }
+
+        .user {
+            background: var(--user-msg);
+
+            align-self: flex-end;
+
+            border-bottom-right-radius: 5px;
+        }
+
+        .ai {
+            background: var(--chat-bg);
+
+            align-self: flex-start;
+
+            border: 1px solid var(--border);
+
+            border-bottom-left-radius: 5px;
+        }
+
+        .system {
+            background: #3a1f1f;
+
+            color: #ff9999;
+
+            align-self: center;
+
+            max-width: 92%;
+
+            padding: 10px 12px;
+
+            border-radius: 10px;
+
+            text-align: center;
+
+            font-size: 14px;
+        }
+
+        #input-container {
+            flex-shrink: 0;
+
+            padding: 10px 12px;
+
+            padding-bottom:
+                calc(10px + env(safe-area-inset-bottom));
+
+            background: var(--bg-color);
+
+            display: flex;
+
+            align-items: center;
+
+            gap: 8px;
+        }
+
+        #user-input {
+            flex: 1;
+
+            min-width: 0;
+
+            background: var(--chat-bg);
+
+            color: var(--text-color);
+
+            border: 1px solid #444;
+
+            border-radius: 24px;
+
+            padding: 12px 17px;
+
+            font-size: 16px;
+
+            outline: none;
+
+            -webkit-appearance: none;
+        }
+
+        #user-input:focus {
+            border-color: var(--accent-color);
+        }
+
+        #user-input:disabled {
+            opacity: 0.6;
+        }
+
+        #send-btn {
+            flex-shrink: 0;
+
+            width: 46px;
+            height: 46px;
+
+            border: none;
+
+            border-radius: 50%;
+
+            background: var(--accent-color);
+
+            color: white;
+
+            font-size: 20px;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            cursor: pointer;
+        }
+
+        #send-btn:disabled {
+            background: #444;
+
+            cursor: not-allowed;
+        }
+
+        .typing {
+            display: inline-flex;
+
+            gap: 4px;
+
+            align-items: center;
+        }
+
+        .typing span {
+            width: 6px;
+            height: 6px;
+
+            background: #aaa;
+
+            border-radius: 50%;
+
+            animation: blink 1.2s infinite;
+        }
+
+        .typing span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes blink {
+            0%,
+            80%,
+            100% {
+                opacity: 0.3;
+            }
+
+            40% {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+
+    <button
+        class="clear-btn"
+        id="clear-btn"
+        type="button"
+    >
+        Effacer
+    </button>
+
+    <div class="header-title">
+        🤖 Mon Assistant Privé
+    </div>
+
+    <div style="width:60px;"></div>
+
+</header>
+
+
+<div id="chat-container"></div>
+
+
+<div id="input-container">
+
+    <input
+        type="text"
+        id="user-input"
+        placeholder="Écrivez votre message..."
+        autocomplete="off"
+        autocorrect="on"
+        spellcheck="true"
+    >
+
+    <button
+        id="send-btn"
+        type="button"
+        aria-label="Envoyer"
+    >
+        ➤
+    </button>
+
+</div>
+
+
+<script>
+
+    /*
+    ============================================================
+    🔑 CLÉ API GEMINI
+    ============================================================
+    */
+
+    const GEMINI_API_KEY = "VOTRE_CLE_API_ICI";
+
+
+    /*
+    ============================================================
+    CONFIGURATION GEMINI
+    ============================================================
+    */
+
+    const GEMINI_MODEL = "gemini-2.5-flash";
+
+    const GEMINI_URL =
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+
+
+    /*
+    ============================================================
+    ÉLÉMENTS
+    ============================================================
+    */
+
+    const chatContainer =
+        document.getElementById("chat-container");
+
+    const userInput =
+        document.getElementById("user-input");
+
+    const sendBtn =
+        document.getElementById("send-btn");
+
+    const clearBtn =
+        document.getElementById("clear-btn");
+
+
+    /*
+    ============================================================
+    HISTORIQUE
+    ============================================================
+    */
+
+    let chatHistory = [];
+
+
+    /*
+    ============================================================
+    AFFICHER UN MESSAGE
+    ============================================================
+    */
+
+    function appendMessageElement(text, sender) {
+
+        const msgDiv =
+            document.createElement("div");
+
+        msgDiv.classList.add(
+            "message",
+            sender
+        );
+
+        msgDiv.textContent = text;
+
+        chatContainer.appendChild(msgDiv);
+
+        scrollToBottom();
+
+        return msgDiv;
+    }
+
+
+    /*
+    ============================================================
+    SCROLL
+    ============================================================
+    */
+
+    function scrollToBottom() {
+
+        requestAnimationFrame(() => {
+
+            chatContainer.scrollTop =
+                chatContainer.scrollHeight;
+
+        });
+
+    }
+
+
+    /*
+    ============================================================
+    MESSAGE DE BIENVENUE
+    ============================================================
+    */
+
+    function showWelcomeMessage() {
+
+        appendMessageElement(
+            "Bonjour 👋 Je suis ton assistant privé. Comment puis-je t'aider ?",
+            "ai"
+        );
+
+    }
+
+
+    /*
+    ============================================================
+    CHARGER L'HISTORIQUE
+    ============================================================
+    */
+
+    function loadHistory() {
+
+        try {
+
+            const savedData =
+                localStorage.getItem(
+                    "ai_chat_history"
+                );
+
+
+            if (!savedData) {
+
+                showWelcomeMessage();
+
+                return;
+
+            }
+
+
+            const parsed =
+                JSON.parse(savedData);
+
+
+            if (!Array.isArray(parsed)) {
+
+                showWelcomeMessage();
+
+                return;
+
+            }
+
+
+            chatHistory = parsed;
+
+
+            chatHistory.forEach(msg => {
+
+                if (
+                    !msg ||
+                    !msg.parts ||
+                    !msg.parts[0] ||
+                    typeof msg.parts[0].text !== "string"
+                ) {
+                    return;
+                }
+
+
+                const roleClass =
+                    msg.role === "user"
+                        ? "user"
+                        : "ai";
+
+
+                appendMessageElement(
+                    msg.parts[0].text,
+                    roleClass
+                );
+
+            });
+
+
+        } catch (error) {
+
+            console.error(
+                "Erreur historique :",
+                error
+            );
+
+
+            chatHistory = [];
+
+
+            localStorage.removeItem(
+                "ai_chat_history"
+            );
+
+
+            showWelcomeMessage();
+
+        }
+
+    }
+
+
+    /*
+    ============================================================
+    SAUVEGARDER
+    ============================================================
+    */
+
+    function saveHistory() {
+
+        try {
+
+            localStorage.setItem(
+                "ai_chat_history",
+                JSON.stringify(chatHistory)
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Impossible de sauvegarder :",
+                error
+            );
+
+        }
+
+    }
+
+
+    /*
+    ============================================================
+    RÉPONSE GEMINI
+    ============================================================
+    */
+
+    async function fetchAIResponse() {
+
+        if (
+            !GEMINI_API_KEY ||
+            GEMINI_API_KEY ===
+            "VOTRE_CLE_API_ICI"
+        ) {
+
+            throw new Error(
+                "Clé API Gemini manquante."
+            );
+
+        }
+
+
+        const response =
+            await fetch(
+                GEMINI_URL,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body: JSON.stringify({
+
+                        systemInstruction: {
+
+                            parts: [
+
+                                {
+                                    text:
+                                        "Tu es Mon Assistant Privé. " +
+                                        "Réponds principalement en français. " +
+                                        "Sois clair, utile, naturel et respectueux."
+                                }
+
+                            ]
+
+                        },
+
+                        contents:
+                            chatHistory,
+
+                        generationConfig: {
+
+                            temperature: 0.7,
+
+                            topP: 0.95,
+
+                            maxOutputTokens: 2048
+
+                        }
+
+                    })
+
+                }
+            );
+
+
+        if (!response.ok) {
+
+            let errorMessage =
+                "Erreur de connexion à Gemini.";
+
+
+            try {
+
+                const errorData =
+                    await response.json();
+
+
+                if (
+                    errorData &&
+                    errorData.error &&
+                    errorData.error.message
+                ) {
+
+                    errorMessage =
+                        errorData.error.message;
+
+                }
+
+            } catch (_) {}
+
+
+            throw new Error(
+                errorMessage
+            );
+
+        }
+
+
+        const data =
+            await response.json();
+
+
+        const text =
+            data?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+
+        if (!text) {
+
+            throw new Error(
+                "Gemini n'a pas renvoyé de réponse."
+            );
+
+        }
+
+
+        return text;
+
+    }
+
+
+    /*
+    ============================================================
+    CHARGEMENT
+    ============================================================
+    */
+
+    function createLoadingMessage() {
+
+        const msgDiv =
+            document.createElement("div");
+
+
+        msgDiv.classList.add(
+            "message",
+            "ai"
+        );
+
+
+        msgDiv.innerHTML = `
+            <span class="typing">
+                <span></span>
+                <span></span>
+                <span></span>
+            </span>
+        `;
+
+
+        chatContainer.appendChild(
+            msgDiv
+        );
+
+
+        scrollToBottom();
+
+
+        return msgDiv;
+
+    }
+
+
+    /*
+    ============================================================
+    ENVOYER
+    ============================================================
+    */
+
+    async function handleSend() {
+
+        const text =
+            userInput.value.trim();
+
+
+        if (!text) {
+            return;
+        }
+
+
+        appendMessageElement(
+            text,
+            "user"
+        );
+
+
+        chatHistory.push({
+
+            role: "user",
+
+            parts: [
+                {
+                    text: text
+                }
+            ]
+
+        });
+
+
+        saveHistory();
+
+
+        userInput.value = "";
+
+
+        userInput.disabled = true;
+
+        sendBtn.disabled = true;
+
+
+        const loadingMessage =
+            createLoadingMessage();
+
+
+        try {
+
+            const aiReply =
+                await fetchAIResponse();
+
+
+            loadingMessage.remove();
+
+
+            appendMessageElement(
+                aiReply,
+                "ai"
+            );
+
+
+            chatHistory.push({
+
+                role: "model",
+
+                parts: [
+                    {
+                        text: aiReply
+                    }
+                ]
+
+            });
+
+
+            saveHistory();
+
+
+        } catch (error) {
+
+            console.error(error);
+
+
+            loadingMessage.remove();
+
+
+            appendMessageElement(
+
+                "❌ Désolé, une erreur est survenue.\n\n" +
+                error.message,
+
+                "system"
+
+            );
+
+
+            if (
+                chatHistory.length > 0 &&
+                chatHistory[
+                    chatHistory.length - 1
+                ].role === "user"
+            ) {
+
+                chatHistory.pop();
+
+                saveHistory();
+
+            }
+
+        } finally {
+
+            userInput.disabled = false;
+
+            sendBtn.disabled = false;
+
+            userInput.focus();
+
+        }
+
+    }
+
+
+    /*
+    ============================================================
+    EFFACER
+    ============================================================
+    */
+
+    clearBtn.addEventListener(
+        "click",
+        () => {
+
+            const confirmation =
+                confirm(
+                    "Voulez-vous vraiment effacer toute la discussion ?"
+                );
+
+
+            if (!confirmation) {
+                return;
+            }
+
+
+            localStorage.removeItem(
+                "ai_chat_history"
+            );
+
+
+            chatHistory = [];
+
+
+            chatContainer.innerHTML = "";
+
+
+            appendMessageElement(
+                "Discussion réinitialisée. Comment puis-je vous aider ?",
+                "ai"
+            );
+
+        }
+    );
+
+
+    /*
+    ============================================================
+    BOUTON ENVOYER
+    ============================================================
+    */
+
+    sendBtn.addEventListener(
+        "click",
+        handleSend
+    );
+
+
+    /*
+    ============================================================
+    TOUCHE ENTRÉE
+    ============================================================
+    */
+
+    userInput.addEventListener(
+        "keydown",
+        event => {
+
+            if (
+                event.key === "Enter" &&
+                !event.shiftKey
+            ) {
+
+                event.preventDefault();
+
+                handleSend();
+
+            }
+
+        }
+    );
+
+
+    /*
+    ============================================================
+    INITIALISATION
+    ============================================================
+    */
+
+    loadHistory();
+
+
+    /*
+    ============================================================
+    SERVICE WORKER
+    ============================================================
+    */
+
+    if ("serviceWorker" in navigator) {
+
+        window.addEventListener(
+            "load",
+            () => {
+
+                navigator.serviceWorker
+                    .register("sw.js")
+                    .then(
+                        registration => {
+
+                            console.log(
+                                "Service Worker actif :",
+                                registration.scope
+                            );
+
+                        }
+                    )
+                    .catch(
+                        error => {
+
+                            console.error(
+                                "Erreur Service Worker :",
+                                error
+                            );
+
+                        }
+                    );
+
+            }
+        );
+
+    }
+
+</script>
+
+</body>{
+    "name": "Mon Assistant Privé",
+    "short_name": "MonIA",
+    "description": "Mon application personnelle de discussion avec une intelligence artificielle.",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#131314",
+    "theme_color": "#1e1e20",
+    "orientation": "portrait",
+    "lang": "fr",
+    "dir": "ltr"
+}
+</html> const CACHE_NAME = "monia-v1";
+
+const FILES_TO_CACHE = [
+    "./",
+    "./index.html",
+    "./manifest.json"
+];
+
+
+self.addEventListener(
+    "install",
+    event => {
+
+        event.waitUntil(
+
+            caches.open(CACHE_NAME)
+                .then(cache => {
+
+                    return cache.addAll(
+                        FILES_TO_CACHE
+                    );
+
+                })
+
+        );
+
+        self.skipWaiting();
+
+    }
+);
+
+
+self.addEventListener(
+    "activate",
+    event => {
+
+        event.waitUntil(
+
+            caches.keys()
+                .then(cacheNames => {
+
+                    return Promise.all(
+
+                        cacheNames
+                            .filter(
+                                name =>
+                                    name !== CACHE_NAME
+                            )
+                            .map(
+                                name =>
+                                    caches.delete(name)
+                            )
+
+                    );
+
+                })
+
+        );
+
+        self.clients.claim();
+
+    }
+);
+
+
+self.addEventListener(
+    "fetch",
+    event => {
+
+        if (
+            event.request.url.includes(
+                "generativelanguage.googleapis.com"
+            )
+        ) {
+
+            return;
+
+        }
+
+
+        event.respondWith(
+
+            fetch(event.request)
+                .then(response => {
+
+                    return response;
+
+                })
+                .catch(() => {
+
+                    return caches.match(
+                        event.request
+                    );
+
+                })
+
+        );
+const GEMINI_API_KEY = "VOTRE_CLE_API_ICI";
+    }
+);
