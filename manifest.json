@@ -1,0 +1,13 @@
+{
+    "name": "Mon Assistant Privé",
+    "short_name": "MonIA",
+    "description": "Mon application personnelle de discussion avec une intelligence artificielle.",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#131314",
+    "theme_color": "#1e1e20",
+    "orientation": "portrait",
+    "lang": "fr",
+    "dir": "ltr"
+}
